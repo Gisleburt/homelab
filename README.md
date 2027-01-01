@@ -32,38 +32,56 @@ to comment out the `poe` role in the ansible setup.
    
 ### Once you have connected your Pis to the switch
 
-1. Make sure that your Pis have been assigned static IP addresses by your router
-2. Make a new ssh key file without a password, you'll use this in the next step 
-3. Run the prepare-host.sh file in the `prepare` folder with the IP address of the pi, the new
-   hostname and the location of your ssh public key. Eg
+1. Make sure that your Pis have been assigned static IP addresses by your router 
+2. Run the prepare-host.sh file in the `prepare` folder with username and host for each node
    ```
-   ./prepare/prepare-host.sh 10.4.0.100 k8s-master-100 ~/.ssh/id_rsa
+   ./prepare/prepare-host.sh daniel 10.4.0.100
+   ```
+   Note: This will create a new ssh key in `$PWD/.ssh` which will be shared with tools like
+   ansible. This directory will also be ignored by git but the keyfile is not password protected
+   so take care.
+3. Optional: You may need to create a `$PWD/.ssh/config`. Eg:
+   ```
+   Host 10.4.*
+   StrictHostKeyChecking no
+   UserKnownHostsFile=/dev/null
+   IdentityFile ~/.ssh/homelab
+   IdentitiesOnly yes
+   
+   Host rpi-*
+   StrictHostKeyChecking no
+   UserKnownHostsFile=/dev/null
+   IdentityFile ~/.ssh/homelab
+   IdentitiesOnly yes
    ```
 4. Finally, you will need to create a `hosts` file in this directory. This is ignored by git, but
    it should look like the following, but change your IP addresses and keyfile name as required:
    ```ini
-   [masters]
+   [primary_server]
    10.4.0.100
    
-   [nodes]
+   [secondary_servers]
+   # Add more servers here for High Availability
+   
+   [agents]
    10.4.0.101
    10.4.0.102
    
    [k8s:children]
-   masters
-   nodes
-   
+   primary_server
+   secondary_servers
+   agents
+
    [storage_provider]
    10.4.0.101
    
    [k8s:vars]
    ansible_ssh_user=pi
-   ansible_ssh_private_key_file=~/.ssh/pi-k8s
-   ansible_python_interpreter=/usr/bin/python3
+   ansible_ssh_private_key_file=~/.ssh/homelab
    ```
 
 > **A Note on IP Addresses:** This playbook assumes your homelab will sit on a 10.4.0.0/16 network.
-> Specifically, the master will be on 10.4.0.100, nodes will build up after that, eg, 10.4.0.101,
+> Specifically, the server will be on 10.4.0.100, nodes will build up after that, eg, 10.4.0.101,
 > 102, etc.
 > 
 > Load balancers will be configured through MetalLB to work on addresses 10.4.16.0/24
@@ -74,8 +92,8 @@ Make commands will use empty files in `build/` to keep track of changes
 
 ### `make build/cluster`
 
-The only cammand you'll really need, once the [Preparation](#Preparation) steps are complete. It
-will set up the PoE hat, remove the swap file, and install the appropriate services. Finally it
+The only command you'll really need, once the [Preparation](#Preparation) steps are complete. It
+will set up the PoE hat, remove the swap file, and install the appropriate services. Finally, it
 will copy a `k3s-config.yaml` file to the root of this project (`.gitignore`d) so that you can
 connect to the cluster with kubectl (see below).
 
@@ -94,3 +112,21 @@ automatically but `build/cluster` so there is no need to run it separately.
 Creates a kubectl that exists inside of docker, so that you don't need to install it locally / mess
 with your locally installed kubectl. When you use the aliased version of kubectl, it will share
 the k3s-config.yaml file in the root of this project directory to connect to the k3s cluser. 
+
+## Kubernetes
+
+When applying kubernetes configurations, do them in numeric order.
+
+Some configurations may error because resource types don't exist, however, if you wait a moment and reapply the resource
+it should be fine.
+
+See below for specific problems you may run into
+
+### [100.nfs-provisioner](services/100.nfs-provisioner)
+
+Make sure that the `storage.nfs-tester` pod starts correctly before moving on. If it does, you can delete the
+deployment. If it doesn't, describe the pod to look for errors that might indicate the storage provider is not correctly
+configured. The most likely reason is that the IP address for the NFS server is incorrect. Note it must be changed in
+two place, the volume mount on the provider, and the address in the environment.
+
+> ToDo: Can we make the volume mount address come from a ConfigMap?

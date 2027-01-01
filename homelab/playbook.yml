@@ -14,7 +14,7 @@
         upgrade: safe
 
   roles:
-    - resolv
+#    - resolv
     - legacy-iptables
     - nfs-common
     - iscsi
@@ -30,8 +30,9 @@
   hosts: pis
 
   roles:
-    - swapless
-    - poe
+#    - swapless
+    - swapless-blade
+#    - poe
     - cgroups
 
   handlers:
@@ -41,15 +42,22 @@
         reboot_timeout: 120
 
 ###
-- name: k8s-master
-  hosts: masters
+- name: k8s-primary-server
+  hosts: primary_server
 
   roles:
-    - k3s-master
+    - k3s-primary-server
 
 ###
-- name: k8s-node
-  hosts: nodes
+- name: k8s-secondary-server
+  hosts: secondary_servers
 
   roles:
-    - k3s-node
+    - k3s-secondary-server
+
+###
+- name: k8s-agent
+  hosts: agents
+
+  roles:
+    - k3s-agent
