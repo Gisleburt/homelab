@@ -1,0 +1,16 @@
+---
+# disable the rpi-setup-loop
+- name: Disable swap
+  become: yes
+  systemd:
+    name: rpi-setup-loop@var-swap
+    enabled: no
+  notify: restart pi
+
+# disable zram
+- name: Disable swap
+  become: yes
+  systemd:
+    name: systemd-zram-setup@zram0
+    enabled: no
+  notify: restart pi
